@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Web Application Architecture — Flashcards</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+  :root {
+    --bg:#080c14;--surface:#0e1420;--card-bg:#121826;--border:#1d2540;
+    --purple:#7c6fff;--pink:#ff6b8a;--green:#00ff88;--yellow:#ffd166;
+    --blue:#38bdf8;--orange:#fb923c;--white:#e2e8f0;--dim:#4a5580;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--white);font-family:'Syne',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 16px 48px;}
+  body::before{content:'';position:fixed;top:-150px;left:50%;transform:translateX(-50%);width:500px;height:500px;background:radial-gradient(circle,rgba(56,189,248,0.05) 0%,transparent 70%);pointer-events:none;}
+  header{text-align:center;margin-bottom:24px;}
+  .label{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:3px;color:var(--blue);margin-bottom:6px;}
+  h1{font-size:clamp(20px,5vw,28px);font-weight:800;background:linear-gradient(135deg,var(--white),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:4px;}
+  .sub{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--dim);}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:20px;max-width:700px;}
+  .tab{padding:5px 13px;border-radius:20px;border:1px solid var(--border);background:var(--surface);color:var(--dim);font-family:'JetBrains Mono',monospace;font-size:10px;cursor:pointer;transition:all 0.2s;}
+  .tab:hover{border-color:var(--blue);color:var(--white);}
+  .tab.active{background:var(--blue);border-color:var(--blue);color:#000;font-weight:700;}
+  .prog-wrap{width:100%;max-width:580px;margin-bottom:18px;}
+  .prog-info{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--dim);margin-bottom:5px;}
+  .prog-bar{height:2px;background:var(--border);border-radius:99px;overflow:hidden;}
+  .prog-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));transition:width 0.4s;}
+  .card-area{width:100%;max-width:580px;perspective:1200px;margin-bottom:18px;}
+  .card{width:100%;min-height:260px;position:relative;cursor:pointer;transform-style:preserve-3d;transition:transform 0.5s cubic-bezier(0.4,0,0.2,1);}
+  .card.flipped{transform:rotateY(180deg);}
+  .card-face{position:absolute;width:100%;min-height:260px;backface-visibility:hidden;border-radius:14px;padding:28px 24px;display:flex;flex-direction:column;justify-content:center;background:var(--card-bg);border:1px solid var(--border);}
+  .card-back{transform:rotateY(180deg);}
+  .card-face::before{content:'';position:absolute;inset:0;border-radius:14px;padding:1px;background:linear-gradient(135deg,var(--accent,var(--blue)),transparent 55%);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:destination-out;mask-composite:exclude;pointer-events:none;}
+  .ctag{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--accent,var(--blue));margin-bottom:14px;}
+  .cq{font-size:clamp(14px,3.5vw,18px);font-weight:700;line-height:1.4;color:var(--white);flex:1;display:flex;align-items:center;}
+  .hint{margin-top:18px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--dim);text-align:center;}
+  .ans-tag{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--blue);margin-bottom:12px;}
+  .ca{font-size:clamp(12px,2.8vw,14px);line-height:1.65;color:var(--white);}
+  .ca .k{color:var(--accent,var(--blue));font-weight:700;}
+  .ca code{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--yellow);background:rgba(255,255,255,0.05);padding:1px 5px;border-radius:4px;}
+  .card.flipped .card-face{position:relative;}
+  .card.flipped .card-front{position:absolute;}
+  .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;}
+  .btn{padding:9px 20px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--white);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;transition:all 0.18s;}
+  .btn:hover{border-color:var(--blue);}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#000;font-weight:700;}
+  .btn.know{border-color:var(--green);color:var(--green);}
+  .btn.skip{border-color:var(--pink);color:var(--pink);}
+  .score-bar{display:flex;gap:14px;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:11px;margin-top:8px;}
+  .si{display:flex;align-items:center;gap:5px;}
+  .dot{width:7px;height:7px;border-radius:50%;}
+  #complete{display:none;flex-direction:column;align-items:center;text-align:center;gap:14px;max-width:480px;}
+  #complete h2{font-size:24px;font-weight:800;}
+  .big-score{font-size:60px;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+  #complete p{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);line-height:1.7;}
+</style>
+</head>
+<body>
+<header>
+  <div class="label">UniPort · Web Application Architecture</div>
+  <h1>Flashcard Deck</h1>
+  <div class="sub">// space = flip · → = got it · ← = review again</div>
+</header>
+<div class="tabs" id="tabs"></div>
+<div class="prog-wrap">
+  <div class="prog-info"><span id="plabel">Card 1 of 0</span><span id="ppct">0%</span></div>
+  <div class="prog-bar"><div class="prog-fill" id="pfill" style="width:0%"></div></div>
+</div>
+<div class="card-area" id="card-area">
+  <div class="card" id="card" onclick="flip()">
+    <div class="card-face card-front">
+      <div class="ctag" id="ctag"></div>
+      <div class="cq" id="cq"></div>
+      <div class="hint">tap to reveal</div>
+    </div>
+    <div class="card-face card-back">
+      <div class="ans-tag">ANSWER</div>
+      <div class="ca" id="ca"></div>
+    </div>
+  </div>
+</div>
+<div class="controls" id="controls">
+  <button class="btn skip" onclick="mark(false)">✕ Review Again</button>
+  <button class="btn primary" onclick="flip()">Flip</button>
+  <button class="btn know" onclick="mark(true)">✓ Got It</button>
+</div>
+<div class="score-bar">
+  <div class="si"><div class="dot" style="background:var(--green)"></div><span id="kc">0 known</span></div>
+  <div class="si"><div class="dot" style="background:var(--pink)"></div><span id="rc">0 to review</span></div>
+</div>
+<div id="complete">
+  <div class="label">Session Complete</div>
+  <div class="big-score" id="fscore">0%</div>
+  <h2>Done! 💪</h2>
+  <p id="fmsg"></p>
+  <button class="btn primary" onclick="restart()">↺ Restart All</button>
+  <button class="btn" onclick="restartWrong()">↺ Missed Cards Only</button>
+</div>
+<script>
+const CARDS=[
+  // CH1
+  {cat:"Ch1 Intro",color:"#00ff88",q:"What is a Web Application? How does it differ from a Web site?",a:"A <span class='k'>client/server application</span> using a Web browser as its client. It generates <span class='k'>dynamically tailored content</span> based on request parameters, tracked user behaviour, and security considerations — unlike a static Web site which serves fixed HTML files."},
+  {cat:"Ch1 Intro",color:"#00ff88",q:"What is the difference between the Web and the Internet?",a:"The <span class='k'>Internet</span> is the underlying TCP/IP network infrastructure.<br>The <span class='k'>Web</span> is an application built on top using HTTP and HTML. The Web is NOT the same as the Internet."},
+  {cat:"Ch1 Intro",color:"#00ff88",q:"Describe the 3-stage evolution of the Web.",a:"1. <span class='k'>Web Pages (early 1990s)</span> — static HTML, no interactivity.<br>2. <span class='k'>Web Sites (mid-1990s)</span> — inter-linked pages with consistent look-and-feel; navigation &amp; information architecture.<br>3. <span class='k'>Web Applications (late 1990s–present)</span> — dynamic, client/server, browser-as-client, personalised content."},
+  {cat:"Ch1 Intro",color:"#00ff88",q:"Who proposed the World Wide Web and where?",a:"<span class='k'>Tim Berners-Lee</span> at <span class='k'>CERN</span> — originally as an information-management system for sharing documents over a network."},
+  {cat:"Ch1 Intro",color:"#00ff88",q:"What core knowledge areas must a Web application architect have?",a:"HTTP &amp; HTML · Older Internet protocols (Telnet, FTP, SMTP, IMAP) · Advanced languages (XML, JavaScript) · <span class='k'>Databases</span> · Multimedia · <span class='k'>Application server technology</span> · Information architecture."},
+  // CH4
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"What are the 4 internal processing modules of a Web server?",a:"1. <span class='k'>Networking Module</span> — receives requests, transmits responses.<br>2. <span class='k'>Address Resolution Module</span> — virtual hosting, address mapping, authentication checking.<br>3. <span class='k'>Request Processing Module</span> — serves static or dynamic content.<br>4. <span class='k'>Response Generation Module</span> — builds the final HTTP response."},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"Static vs Dynamic content delivery — what's the difference?",a:"<span class='k'>Static</span>: server maps URL → file, sets Content-Type via MIME mapping, sends without modification.<br><span class='k'>Dynamic</span>: server takes an explicit programmatic action (CGI, Servlet, JSP, PHP) to generate the response at request time."},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"How does CGI work? Name 4 key environment variables.",a:"Server <span class='k'>spawns a new child process</span> per request. Request info via environment variables; body via stdin; response to stdout.<br><code>REQUEST_METHOD</code> · <code>QUERY_STRING</code> · <code>CONTENT_LENGTH</code> · <code>HTTP_USER_AGENT</code>"},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"What are the 3 main limitations of CGI?",a:"1. <span class='k'>New process per request</span> — huge overhead at high traffic.<br>2. No shared state between requests — all initialisation re-runs each time.<br>3. Perl (most common CGI language) is interpreted and therefore <span class='k'>slower than compiled code</span>."},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"Why are Java Servlets superior to CGI?",a:"Servlets are <span class='k'>loaded and initialised once</span>, then reused across many requests in threads — no per-request process creation. Also provide: scoped session variables, automatic HTTP method dispatch via <code>doGet()</code>/<code>doPost()</code>, built-in URL decoding."},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"What is SSI? Name its 4 directives and 3 limitations.",a:"<span class='k'>Server-Side Includes</span> — inserts dynamic content via comment-like directives.<br>Directives: <code>#include</code> · <code>#exec</code> · <code>#echo</code> · <code>#config</code><br>Limitations: parsing overhead · security risk (#exec) · limited scalability."},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"What is Virtual Hosting? How does HTTP/1.1 support it?",a:"Mapping <span class='k'>multiple domain names to a single IP address</span>. HTTP/1.1's required <code>Host:</code> header lets the server identify the virtual host and apply its specific configuration."},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"What is Chunked Transfer Encoding?",a:"An HTTP/1.1 feature allowing a response to be sent in <span class='k'>partial chunks</span> before the full response is ready, enabling the browser to start rendering before all data has arrived."},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"Name 4 Web server security mechanisms.",a:"1. <span class='k'>IP address-based access control</span><br>2. <span class='k'>Basic HTTP authentication</span> (ACLs + realms)<br>3. <span class='k'>Digest authentication</span> (credentials hashed before transmission)<br>4. <span class='k'>SSL/TLS (HTTPS)</span> for encrypted communications"},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"What is JSP and how does it relate to Servlets?",a:"<span class='k'>Java Server Pages</span> — a hybrid template/code approach. A JSP page is translated into a <span class='k'>servlet</span> by the server, then compiled to Java byte code. Combines servlet portability with HTML-like template convenience."},
+  {cat:"Ch4 Web Servers",color:"#38bdf8",q:"What is the JSP Model 2 (MVC) structure?",a:"<span class='k'>Controller</span>: action servlet receives requests, delegates to helpers.<br><span class='k'>Model</span>: JavaBeans encapsulate data access.<br><span class='k'>View</span>: JSP pages render the model for the user."},
+  // CH7
+  {cat:"Ch7 XML",color:"#ffd166",q:"Why does XML matter in Web application development? (6 reasons)",a:"1. <span class='k'>Universal, platform-independent</span> structured data format.<br>2. Separates content from presentation — same data → multiple output formats.<br>3. <span class='k'>Self-describing</span> tags carry semantic meaning.<br>4. XSLT enables server-side transformation to any target.<br>5. XML Schema enables rigorous data validation.<br>6. Foundation of <span class='k'>Web Services</span> (SOAP, WSDL, UDDI)."},
+  {cat:"Ch7 XML",color:"#ffd166",q:"Well-formed vs Valid XML — what's the difference?",a:"<span class='k'>Well-formed</span>: satisfies all XML syntax rules — single root, properly nested elements, all entities defined, attribute values quoted.<br><span class='k'>Valid</span>: well-formed AND conforms to constraints in an associated <span class='k'>DTD or XML Schema</span>."},
+  {cat:"Ch7 XML",color:"#ffd166",q:"List 6 core XML syntax rules.",a:"1. Single <span class='k'>root element</span><br>2. Elements must be <span class='k'>properly nested</span><br>3. Empty elements: <code>&lt;element/&gt;</code><br>4. Attribute values must be <span class='k'>quoted</span><br>5. <span class='k'>Case-sensitive</span>: &lt;Book&gt; ≠ &lt;book&gt;<br>6. Five built-in entities: <code>&amp;lt; &amp;gt; &amp;amp; &amp;apos; &amp;quot;</code>"},
+  {cat:"Ch7 XML",color:"#ffd166",q:"What are DTDs and what are their 4 occurrence indicators?",a:"<span class='k'>Document Type Definitions</span> — define allowed elements, nesting rules, attribute constraints.<br>Indicators: <span class='k'>(none)</span> = exactly one · <span class='k'>?</span> = zero or one · <span class='k'>+</span> = one or more · <span class='k'>*</span> = zero or more."},
+  {cat:"Ch7 XML",color:"#ffd166",q:"DTD limitations vs XML Schema advantages — name 3 each.",a:"DTD limitations: no complex <span class='k'>data-type constraints</span> · cannot define semantics · different syntax than XML.<br>XML Schema: uses <span class='k'>XML syntax itself</span> · strong typing (integer, date, boolean, regex) · supports complex type composition and pattern restrictions."},
+  {cat:"Ch7 XML",color:"#ffd166",q:"What is XHTML? Name 4 differences from HTML.",a:"XHTML = reformulation of HTML 4.0 as an <span class='k'>XML application</span>.<br>1. All element names <span class='k'>lowercase</span><br>2. All elements must be properly <span class='k'>closed</span> (<code>&lt;br/&gt;</code>)<br>3. All attribute values must be <span class='k'>quoted</span><br>4. <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> bodies wrapped in <span class='k'>CDATA</span> sections."},
+  {cat:"Ch7 XML",color:"#ffd166",q:"What is WML? What are decks and cards?",a:"<span class='k'>Wireless Markup Language</span> — an XML application for mobile devices with limited screen and bandwidth.<br>A document is a <span class='k'>deck</span> of <span class='k'>cards</span>; only one card visible at a time. Cards traverse without new network connections (all loaded in one document)."},
+  {cat:"Ch7 XML",color:"#ffd166",q:"What are XSLT and XSLFO? How does XSLT work?",a:"<span class='k'>XSLT</span>: transforms XML into another format (HTML, WML, XML, plain text) by matching templates via XPath expressions.<br><span class='k'>XSLFO</span>: defines formatting semantics for print output (PDF, PostScript)."},
+  // CH9
+  {cat:"Ch9 Approaches",color:"#fb923c",q:"What are the 4 categories of Web application development approaches?",a:"1. <span class='k'>Programmatic/Scripting</span> — code-centric, HTML via print statements. (CGI, Servlets)<br>2. <span class='k'>Template</span> — HTML-centric with directives. (SSI, Cold Fusion, Velocity)<br>3. <span class='k'>Hybrid</span> — mixes code and templates. (PHP, ASP, JSP)<br>4. <span class='k'>Frameworks (MVC)</span> — enforces separation. (Struts, JSP Model 2)"},
+  {cat:"Ch9 Approaches",color:"#fb923c",q:"Compare PHP, ASP, and Cold Fusion — vendor, type, and key trait.",a:"<span class='k'>PHP</span> — open source, embeds code in HTML via <code>&lt;?php ... ?&gt;</code>.<br><span class='k'>Cold Fusion</span> — Macromedia proprietary, HTML-like CF tags (<code>&lt;CFQUERY&gt;</code>, <code>&lt;CFOUTPUT&gt;</code>).<br><span class='k'>ASP</span> — Microsoft proprietary, VBScript/JScript in <code>&lt;% ... %&gt;</code>; procedural, poor separation of concerns."},
+  {cat:"Ch9 Approaches",color:"#fb923c",q:"Why is the hybrid approach problematic for team development?",a:"Hybrid approaches <span class='k'>intermix logic and presentation</span> in the same file. This forces programmers to intervene for even trivial design changes and prevents designers from owning the view layer — violating separation of concerns."},
+  {cat:"Ch9 Approaches",color:"#fb923c",q:"What is the MVC pattern? Why is it the best practice for large-scale development?",a:"<span class='k'>Model</span> — JavaBeans/data objects encapsulating data access.<br><span class='k'>View</span> — JSP/templates for presentation; owned exclusively by designers.<br><span class='k'>Controller</span> — action servlet that receives requests, delegates to helpers, selects the view.<br>Enables <span class='k'>same data → multiple output formats</span> (HTML, WML, VoiceXML) without changing logic."},
+  {cat:"Ch9 Approaches",color:"#fb923c",q:"What is Velocity/WebMacro? How does it differ from JSP?",a:"A <span class='k'>pure template approach</span> with minimal logic constructs (<code>#set</code>, <code>#if</code>, <code>#foreach</code>, <code>#include</code>). Designers fully own templates; controllers populate the context. Unlike JSP, strictly prevents logic-in-page. <span class='k'>Velocity</span> = Apache open-source implementation."},
+  {cat:"Ch9 Approaches",color:"#fb923c",q:"Describe the Struts Framework and its 5 components.",a:"Apache Struts = most popular JSP Model 2 (MVC) implementation.<br>1. <span class='k'>ActionServlet</span> — central controller.<br>2. <span class='k'>RequestProcessor</span> — dispatches to correct Action class.<br>3. <span class='k'>Action classes</span> — business logic.<br>4. <span class='k'>ActionForm classes</span> — Model/View mediation + form validation.<br>5. <span class='k'>Views</span> — JSPs or Velocity templates. Configured via <code>struts-config.xml</code>."},
+  {cat:"Ch9 Approaches",color:"#fb923c",q:"Compare all 8 approaches at a glance: CGI, SSI, PHP, Servlet, Cold Fusion, ASP, JSP, Struts.",a:"<span class='k'>CGI</span>: portable, process overhead · <span class='k'>SSI</span>: simple, limited · <span class='k'>PHP</span>: open source, mixes code &amp; formatting · <span class='k'>Servlet</span>: full Java, HTML programmatic · <span class='k'>Cold Fusion</span>: proprietary, quick deployment · <span class='k'>ASP</span>: free w/ IIS, poor separation · <span class='k'>JSP</span>: servlet power in pages · <span class='k'>Struts</span>: true MVC, configurable."},
+  // CH11
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"What are Web Services? How do they differ from regular Web apps?",a:"Distributed Web applications that provide discrete functionality over standard Internet protocols to <span class='k'>other software applications</span> (not humans). The response must be <span class='k'>machine-understandable</span>, not human-readable HTML. Goal: uniform, well-defined, open, extensible inter-application communication."},
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"What are the 3 Web Services protocols? Explain each.",a:"<span class='k'>SOAP</span> — XML-based messaging protocol for Web Service requests/responses (over HTTP/SMTP/JMS).<br><span class='k'>WSDL</span> — machine-readable interface description: types, messages, portTypes, bindings, service endpoints.<br><span class='k'>UDDI</span> — registry for publishing and discovering Web Services (using SOAP requests)."},
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"What are the 3 parts of a SOAP message?",a:"1. <span class='k'>Envelope</span> — root element wrapping the entire message.<br>2. <span class='k'>Header</span> (optional) — metadata: authentication, routing info.<br>3. <span class='k'>Body</span> — actual request or response content: method name and parameters."},
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"SOAP + WSDL + UDDI — what does each do in the Web Services stack?",a:"<span class='k'>UDDI</span> helps you <em>find</em> a service.<br><span class='k'>WSDL</span> tells you <em>how to call</em> it.<br><span class='k'>SOAP</span> is the <em>protocol you use</em> to call it."},
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"What is RDF? What are the 3 core RDF concepts?",a:"<span class='k'>Resource Description Framework</span> — W3C standard for machine-understandable metadata; describes relationships between Web resources.<br>1. <span class='k'>Resource</span> — any entity identified by a URI.<br>2. <span class='k'>Triple</span> — Subject + Predicate + Object.<br>3. <span class='k'>Model</span> — a set of triples (a directed graph)."},
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"What is CC/PP and what does it use RDF for?",a:"<span class='k'>Composite Capabilities/Preference Profiles</span> — uses RDF to let devices describe their capabilities (screen size, colour support, bandwidth, MIME types) to Web servers. Server reads the profile and uses <span class='k'>XSLT</span> to generate content tailored to the device."},
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"What is XQuery? How does it differ from SQL?",a:"An XML query language using <span class='k'>FLWOR</span> expressions (For-Let-Where-Order-Return). SQL is unsuitable for XML because XML is hierarchical with optional elements. XQuery uses XPath navigation and can join across multiple documents using <code>let</code> bindings."},
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"What are the 3 outstanding challenges for future Web application frameworks?",a:"1. <span class='k'>True separation of content from presentation</span> — clean module-level responsibility between designers and developers.<br>2. <span class='k'>Better design tools</span> — tools that understand iterative/conditional constructs so designers can preview without programmers.<br>3. <span class='k'>Simplicity</span> — simple tasks should be simple; same environment for simple and complex usage."},
+  {cat:"Ch11 Web Services",color:"#a78bfa",q:"What technologies form the foundation of the Semantic Web?",a:"<span class='k'>RDF</span> — machine-understandable metadata.<br><span class='k'>SOAP, WSDL, UDDI</span> — Web Services infrastructure.<br><span class='k'>XML</span> — common syntax for all specifications.<br><span class='k'>DAML/OIL</span> — DARPA Agent Markup Language / Ontology Inference Layer — adds reasoning capabilities."},
+  // KEY TERMS
+  {cat:"Key Terms",color:"#ff6b8a",q:"Define: CGI · Servlet · JSP · MVC",a:"<span class='k'>CGI</span> — spawns a new process per request for dynamic content.<br><span class='k'>Servlet</span> — Java component loaded once, handles multiple requests in threads; portable.<br><span class='k'>JSP</span> — hybrid template/code; pages compiled to servlets.<br><span class='k'>MVC</span> — Model-View-Controller; separates data access, presentation, request handling."},
+  {cat:"Key Terms",color:"#ff6b8a",q:"Define: DTD · XML Schema · XSLT · XHTML · WML",a:"<span class='k'>DTD</span> — defines XML structure via element/attribute declarations.<br><span class='k'>XML Schema</span> — W3C replacement for DTD; XML syntax; strong data types.<br><span class='k'>XSLT</span> — transforms XML to another format via templates.<br><span class='k'>XHTML</span> — HTML 4.0 reformulated as XML.<br><span class='k'>WML</span> — XML for mobile; uses decks and cards."},
+  {cat:"Key Terms",color:"#ff6b8a",q:"Define: Virtual Hosting · Content-Type · Chunked Transfer · SSI",a:"<span class='k'>Virtual Hosting</span> — multiple domains on one IP via HTTP/1.1 Host header.<br><span class='k'>Content-Type</span> — HTTP header specifying MIME type; determines browser rendering.<br><span class='k'>Chunked Transfer</span> — partial response transmission before full response is ready.<br><span class='k'>SSI</span> — inserts dynamic content into HTML via comment-like directives."},
+  {cat:"Key Terms",color:"#ff6b8a",q:"Define: SOAP · WSDL · UDDI · RDF · XQuery · CC/PP",a:"<span class='k'>SOAP</span> — XML messaging protocol for Web Services.<br><span class='k'>WSDL</span> — machine-readable Web Service interface description.<br><span class='k'>UDDI</span> — Web Service registry for discovery and publishing.<br><span class='k'>RDF</span> — machine-understandable metadata via subject-predicate-object triples.<br><span class='k'>XQuery</span> — FLWOR-based XML query language.<br><span class='k'>CC/PP</span> — RDF device self-description profiles."},
+  {cat:"Key Terms",color:"#ff6b8a",q:"What is Dublin Core? What is its relationship to RDF?",a:"A metadata standard defining <span class='k'>15 core elements</span> for describing networked resources (Title, Creator, Publisher, Date, Language, Format, Identifier, etc.). RDF provides the formal mechanism ('semantic grounding') for describing DC concepts in a <span class='k'>machine-understandable</span> way."},
+];
+
+const CATS=["All","Ch1 Intro","Ch4 Web Servers","Ch7 XML","Ch9 Approaches","Ch11 Web Services","Key Terms"];
+let deck=[...CARDS],cur=0,known=0,review=0,flipped=false,missed=[],activeCat="All";
+
+function initTabs(){
+  const el=document.getElementById('tabs');
+  CATS.forEach(c=>{
+    const t=document.createElement('button');
+    t.className='tab'+(c==='All'?' active':'');
+    const count=c==='All'?CARDS.length:CARDS.filter(x=>x.cat===c).length;
+    t.textContent=`${c} (${count})`;
+    t.onclick=()=>selectCat(c);
+    el.appendChild(t);
+  });
+}
+
+function selectCat(c){
+  activeCat=c;
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',CATS[i]===c));
+  deck=c==='All'?[...CARDS]:CARDS.filter(x=>x.cat===c);
+  restart();
+}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}}
+
+function show(){
+  if(cur>=deck.length){done();return;}
+  const c=deck[cur];
+  document.getElementById('ctag').textContent=c.cat;
+  document.getElementById('ctag').style.color=c.color;
+  document.getElementById('cq').textContent=c.q;
+  document.getElementById('ca').innerHTML=c.a;
+  document.getElementById('card').querySelector('.card-face').style.setProperty('--accent',c.color);
+  document.getElementById('card').classList.remove('flipped');
+  flipped=false;
+  updateProg();
+}
+
+function flip(){document.getElementById('card').classList.toggle('flipped');flipped=!flipped;}
+
+function mark(ok){
+  if(!flipped){flip();setTimeout(()=>mark(ok),420);return;}
+  ok?known++:review++;
+  if(!ok)missed.push(deck[cur]);
+  document.getElementById('kc').textContent=known+' known';
+  document.getElementById('rc').textContent=review+' to review';
+  cur++;show();
+}
+
+function updateProg(){
+  const t=deck.length,pct=t?Math.round(cur/t*100):0;
+  document.getElementById('plabel').textContent=`Card ${Math.min(cur+1,t)} of ${t}`;
+  document.getElementById('ppct').textContent=pct+'%';
+  document.getElementById('pfill').style.width=pct+'%';
+}
+
+function done(){
+  document.getElementById('card-area').style.display='none';
+  document.getElementById('controls').style.display='none';
+  document.getElementById('complete').style.display='flex';
+  const pct=deck.length?Math.round(known/deck.length*100):0;
+  document.getElementById('fscore').textContent=pct+'%';
+  document.getElementById('fmsg').textContent=pct>=80?`${known}/${deck.length} known. Solid. Get some sleep before the exam.`:pct>=60?`${known}/${deck.length} known. Good — hit the missed cards one more time.`:`${known}/${deck.length} known. Keep going, do another round on missed cards.`;
+}
+
+function restart(){
+  known=0;review=0;cur=0;missed=[];flipped=false;
+  shuffle(deck);
+  document.getElementById('card-area').style.display='block';
+  document.getElementById('controls').style.display='flex';
+  document.getElementById('complete').style.display='none';
+  document.getElementById('kc').textContent='0 known';
+  document.getElementById('rc').textContent='0 to review';
+  show();
+}
+
+function restartWrong(){
+  if(!missed.length){restart();return;}
+  deck=[...missed];shuffle(deck);
+  known=0;review=0;cur=0;missed=[];flipped=false;
+  document.getElementById('card-area').style.display='block';
+  document.getElementById('controls').style.display='flex';
+  document.getElementById('complete').style.display='none';
+  document.getElementById('kc').textContent='0 known';
+  document.getElementById('rc').textContent='0 to review';
+  show();
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key===' '||e.key==='ArrowUp'){e.preventDefault();flip();}
+  if(e.key==='ArrowRight')mark(true);
+  if(e.key==='ArrowLeft')mark(false);
+});
+
+initTabs();shuffle(deck);show();
+</script>
+</body>
+</html>
